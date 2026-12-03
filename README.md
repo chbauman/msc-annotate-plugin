@@ -15,13 +15,15 @@ Open the panel, choose options, click **Apply**. **Remove** deletes fingerings t
 - **Valves**: 3 or 4 valves for euphonium and tuba.
 - **Insert as lyrics** (default on): digits sit directly under the notes. Otherwise they are staff text, placed **above** or **below** the staff.
 - **Stack valves vertically** (default off): `1`/`3` on separate lines, or on one line as `1/3`.
-- **Repeated fingering**: when a note has the same fingering as the previous one:
-  - **Always show**: every note gets a fingering.
-  - **Don't repeat within bar** (default): skipped only inside the same measure; the first note of each bar always gets one.
-  - **Never repeat unchanged**: skipped until the fingering changes, across barlines.
+- **Show fingering**:
+  - **On every note**: every note gets a fingering.
+  - **On change and each new bar** (default): a fingering is shown when it differs from the previous note, and on the first note of every bar.
+  - **Only on change**: a fingering is shown only when it differs from the previous note, across barlines.
 
   Tied continuation notes never get a fingering.
 - **Font size**.
+
+Display options (lyrics, position, font size, stacking, show fingering) are remembered between sessions; the defaults listed above apply on first use. Part, instrument and valves are chosen fresh each time.
 
 Fingerings are computed from the instrument's harmonic series using concert pitch, so transposing instruments work without setup. Chords (stacked notes) and notes in different voices that start at the same time are combined: they get one fingering per note, top note first, each on its own line (in "1/3" form, regardless of the vertical-stacking option); notes in a chord that are tied over or out of range leave their line blank. Notes outside the instrument's range are skipped and counted in the status line.
 

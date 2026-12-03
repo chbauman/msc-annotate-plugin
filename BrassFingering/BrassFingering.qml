@@ -160,6 +160,17 @@ MuseScore {
 
     onRun: refreshParts()
 
+    // Remember display options between sessions. Part, instrument and valves are left out on
+    // purpose: they depend on the score being edited.
+    Settings {
+        category: "Brass Fingering"
+        property alias asLyrics: lyricsBox.checked
+        property alias placeAbove: root.placeAbove
+        property alias fontSize: root.fontSize
+        property alias stackVertically: stackBox.checked
+        property alias repeatMode: repeatBox.currentIndex
+    }
+
     // add = true: (re)write annotations; add = false: only remove them.
     function process(add) {
         refreshParts();
@@ -377,15 +388,15 @@ MuseScore {
             onClicked: checked = !checked
         }
 
-        MU.StyledTextLabel { text: qsTr("Repeated fingering"); Layout.fillWidth: true; horizontalAlignment: Text.AlignLeft }
+        MU.StyledTextLabel { text: qsTr("Show fingering"); Layout.fillWidth: true; horizontalAlignment: Text.AlignLeft }
         MU.StyledDropdown {
             id: repeatBox
             Layout.fillWidth: true
             // Index is used in process(): 0 = always, 1 = reset each bar, 2 = never repeat.
             model: [
-                { text: qsTr("Always show"), value: 0 },
-                { text: qsTr("Don't repeat within bar"), value: 1 },
-                { text: qsTr("Never repeat unchanged"), value: 2 }
+                { text: qsTr("On every note"), value: 0 },
+                { text: qsTr("On change and each new bar"), value: 1 },
+                { text: qsTr("Only on change"), value: 2 }
             ]
             currentIndex: 1
             onActivated: function(index, value) { currentIndex = index }

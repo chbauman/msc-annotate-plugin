@@ -324,7 +324,7 @@ MuseScore {
             id: stackBox
             Layout.fillWidth: true
             text: qsTr("Stack valves vertically")
-            checked: true
+            checked: false
             onClicked: checked = !checked
         }
 
@@ -338,7 +338,7 @@ MuseScore {
                 { text: qsTr("Don't repeat within bar"), value: 1 },
                 { text: qsTr("Never repeat unchanged"), value: 2 }
             ]
-            currentIndex: 2
+            currentIndex: 1
             onActivated: function(index, value) { currentIndex = index }
         }
 

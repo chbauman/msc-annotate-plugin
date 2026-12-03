@@ -14,11 +14,11 @@ Open the panel, choose options, click **Apply**. **Remove** deletes fingerings t
 - **Instrument**: auto-detected from the staff, or pick one: Bb/C/Eb trumpet, F horn, euphonium, tuba (BBb/Eb), Bb tenor trombone.
 - **Valves**: 3 or 4 valves for euphonium and tuba.
 - **Insert as lyrics**: digits sit directly under the notes. Otherwise they are staff text, placed **above** or **below** the staff.
-- **Stack valves vertically**: `1`/`3` on separate lines, or on one line as `1/3`.
+- **Stack valves vertically** (default off): `1`/`3` on separate lines, or on one line as `1/3`.
 - **Repeated fingering**: when a note has the same fingering as the previous one:
   - **Always show**: every note gets a fingering.
-  - **Don't repeat within bar**: skipped only inside the same measure; the first note of each bar always gets one.
-  - **Never repeat unchanged** (default): skipped until the fingering changes, across barlines.
+  - **Don't repeat within bar** (default): skipped only inside the same measure; the first note of each bar always gets one.
+  - **Never repeat unchanged**: skipped until the fingering changes, across barlines.
 
   Tied continuation notes never get a fingering.
 - **Font size**.

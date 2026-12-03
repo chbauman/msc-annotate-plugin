@@ -13,7 +13,7 @@ Open the panel, choose options, click **Apply**. **Remove** deletes fingerings t
 - **Part**: process one part, or all parts / the current range selection (a range also limits the measures).
 - **Instrument**: auto-detected from the staff, or pick one: Bb/C/Eb trumpet, F horn, euphonium, tuba (BBb/Eb), Bb tenor trombone.
 - **Valves**: 3 or 4 valves for euphonium and tuba.
-- **Insert as lyrics**: digits sit directly under the notes. Otherwise they are staff text, placed **above** or **below** the staff.
+- **Insert as lyrics** (default on): digits sit directly under the notes. Otherwise they are staff text, placed **above** or **below** the staff.
 - **Stack valves vertically** (default off): `1`/`3` on separate lines, or on one line as `1/3`.
 - **Repeated fingering**: when a note has the same fingering as the previous one:
   - **Always show**: every note gets a fingering.

@@ -281,7 +281,7 @@ MuseScore {
             id: lyricsBox
             Layout.fillWidth: true
             text: qsTr("Insert as lyrics (aligned under notes)")
-            checked: false
+            checked: true
             onClicked: checked = !checked
         }
 

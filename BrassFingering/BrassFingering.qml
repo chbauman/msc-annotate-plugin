@@ -108,11 +108,25 @@ MuseScore {
         }
     }
 
-    // Stacked: one lyric per digit on its own verse line, so digits align under the note.
-    // Not stacked: a single lyric such as "1/3".
-    function addAsLyrics(cursor, inst, fing) {
-        var parts = stackBox.checked ? fing.split("") : [Brass.formatText(inst, fing, false)];
+    // Lines to write for a chord. fings: one fingering per note, top note first ("" = leave blank).
+    // Single note: stacked = one digit per line, otherwise "1/3".
+    // Chord: one line per note in "1/3" form, so each line belongs to one note.
+    function fingeringLines(inst, fings) {
+        if (fings.length === 1)
+            return stackBox.checked && inst.kind === "valves" ? fings[0].split("")
+                                                              : [Brass.formatText(inst, fings[0], false)];
+        var lines = [];
+        for (var i = 0; i < fings.length; i++)
+            lines.push(Brass.formatText(inst, fings[i], false));
+        return lines;
+    }
+
+    // One lyric per line on its own verse, so lines align under the note. Blank lines keep
+    // their verse slot empty so the remaining lines stay aligned with their notes.
+    function addAsLyrics(cursor, parts) {
         for (var v = 0; v < parts.length; v++) {
+            if (parts[v] === "")
+                continue;
             var l = newElement(Element.LYRICS);
             l.text = parts[v];
             l.verse = v;
@@ -162,55 +176,90 @@ MuseScore {
                 continue;
             }
             staves++;
+            // One cursor per voice: used to find the first segment and to add elements to a
+            // voice's track. Cursors only advance forward, matching the segment walk below.
+            var cursors = [];
+            var seg = null;
             for (var voice = 0; voice < 4; voice++) {
-                var cursor = curScore.newCursor();
-                cursor.staffIdx = staff;
-                cursor.voice = voice;
-                cursor.rewindToTick(r.startTick);
-                var last = "";
-                var measureTick = -1;
-                while (cursor.segment && (r.endTick < 0 || cursor.tick < r.endTick)) {
-                    // "Within bar" mode: forget the previous fingering at each new measure.
-                    var m = cursor.measure;
-                    var mt = m ? m.firstSegment.tick : -1;
-                    if (mt !== measureTick) {
-                        measureTick = mt;
-                        if (repeatBox.currentIndex === 1)
-                            last = "";
-                    }
-                    removeOurs(cursor.segment, cursor.track);
-                    var el = cursor.element;
-                    if (el && el.type === Element.CHORD)
-                        removeOurLyrics(el);
-                    if (add && el && el.type === Element.CHORD) {
-                        var low = el.notes[0];
-                        for (var i = 1; i < el.notes.length; i++)
-                            if (el.notes[i].pitch < low.pitch)
-                                low = el.notes[i];
-                        var f = Brass.fingering(inst, low.pitch, fourValves);
-                        if (f === "") {
-                            skipped++;
-                        } else if (low.tieBack) {
-                            // tied continuation: no new fingering, and it doesn't count as
-                            // "shown" for the within-bar rule (the next attack still gets one)
-                        } else {
-                            if (repeatBox.currentIndex === 0 || f !== last) {
-                                if (lyricsBox.checked) {
-                                    addAsLyrics(cursor, inst, f);
-                                } else {
-                                    var t = newElement(Element.STAFF_TEXT);
-                                    t.text = Brass.formatText(inst, f, stackBox.checked);
-                                    t.placement = root.placeAbove ? Placement.ABOVE : Placement.BELOW;
-                                    t.fontSize = root.fontSize;
-                                    cursor.add(t);
-                                }
-                                done++;
-                            }
-                            last = f;
-                        }
-                    }
-                    cursor.next();
+                var c = curScore.newCursor();
+                c.staffIdx = staff;
+                c.voice = voice;
+                c.rewindToTick(r.startTick);
+                cursors.push(c);
+                if (c.segment && (!seg || c.segment.tick < seg.tick))
+                    seg = c.segment;
+            }
+            var baseTrack = staff * 4;
+            var last = "";
+            var measureTick = -1;
+
+            // Walk every segment of the staff; all voices at the same tick are treated as one chord.
+            while (seg && (r.endTick < 0 || seg.tick < r.endTick)) {
+                // "Within bar" mode: forget the previous fingering at each new measure.
+                var m = seg.parent;
+                var mt = (m && m.firstSegment) ? m.firstSegment.tick : -1;
+                if (mt !== measureTick) {
+                    measureTick = mt;
+                    if (repeatBox.currentIndex === 1)
+                        last = "";
                 }
+
+                var notes = [];
+                var anchorVoice = -1;   // voice whose chord carries the annotation
+                for (var v = 0; v < 4; v++) {
+                    removeOurs(seg, baseTrack + v);
+                    var el = seg.elementAt(baseTrack + v);
+                    if (!el || el.type !== Element.CHORD)
+                        continue;
+                    removeOurLyrics(el);
+                    if (anchorVoice < 0)
+                        anchorVoice = v;
+                    for (var i = 0; i < el.notes.length; i++)
+                        notes.push(el.notes[i]);
+                }
+
+                if (add && notes.length > 0) {
+                    // Every note of all voices, top note first (same order as on the staff).
+                    notes.sort(function(a, b) { return b.pitch - a.pitch; });
+
+                    // shown: what gets written (tied/out-of-range notes blank);
+                    // f: key of the whole chord's fingering, used for the repeat rules.
+                    var fings = [], shown = [], attacked = 0;
+                    for (var k = 0; k < notes.length; k++) {
+                        var nf = Brass.fingering(inst, notes[k].pitch, fourValves);
+                        if (nf === "")
+                            skipped++;
+                        fings.push(nf);
+                        var show = nf !== "" && !notes[k].tieBack;
+                        shown.push(show ? nf : "");
+                        if (show)
+                            attacked++;
+                    }
+                    var f = fings.join("|");
+                    if (attacked === 0) {
+                        // all notes tied or out of range: no new fingering, and it doesn't
+                        // count as "shown" for the within-bar rule (the next attack still gets one)
+                    } else {
+                        if (repeatBox.currentIndex === 0 || f !== last) {
+                            var cursor = cursors[anchorVoice];
+                            while (cursor.segment && cursor.tick < seg.tick)
+                                cursor.next();
+                            var lines = fingeringLines(inst, shown);
+                            if (lyricsBox.checked) {
+                                addAsLyrics(cursor, lines);
+                            } else {
+                                var t = newElement(Element.STAFF_TEXT);
+                                t.text = lines.join("\n");
+                                t.placement = root.placeAbove ? Placement.ABOVE : Placement.BELOW;
+                                t.fontSize = root.fontSize;
+                                cursor.add(t);
+                            }
+                            done++;
+                        }
+                        last = f;
+                    }
+                }
+                seg = seg.next;
             }
         }
         curScore.endCmd();

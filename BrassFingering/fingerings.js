@@ -101,7 +101,20 @@ function plainText(text) {
         .replace(/^\s+/, "");
 }
 
+// A single note's fingering as we write it: "1", "1/3", "123".
+function isFingeringLine(line) {
+    return /^[0-7](\/[0-4])*$/.test(line) || /^[0-4]{1,4}$/.test(line);
+}
+
+// Accepts a single fingering, vertically stacked digits ("1\n3"), or a chord with one
+// fingering per line where lines for out-of-range/tied notes may be empty ("1/3\n\n0").
 function isOurText(text) {
     var t = plainText(text);
-    return /^[0-7]([\n\/][0-4])*$/.test(t) || /^[0-4]{1,4}$/.test(t);
+    if (t === "")
+        return false;
+    var lines = t.split("\n");
+    for (var i = 0; i < lines.length; i++)
+        if (lines[i] !== "" && !isFingeringLine(lines[i]))
+            return false;
+    return true;
 }

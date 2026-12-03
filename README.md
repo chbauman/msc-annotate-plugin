@@ -23,7 +23,7 @@ Open the panel, choose options, click **Apply**. **Remove** deletes fingerings t
   Tied continuation notes never get a fingering.
 - **Font size**.
 
-Fingerings are computed from the instrument's harmonic series using concert pitch, so transposing instruments work without setup. Chords use their lowest note. Notes outside the instrument's range are skipped and counted in the status line.
+Fingerings are computed from the instrument's harmonic series using concert pitch, so transposing instruments work without setup. Chords (stacked notes) and notes in different voices that start at the same time are combined: they get one fingering per note, top note first, each on its own line (in "1/3" form, regardless of the vertical-stacking option); notes in a chord that are tied over or out of range leave their line blank. Notes outside the instrument's range are skipped and counted in the status line.
 
 ## Notes
 

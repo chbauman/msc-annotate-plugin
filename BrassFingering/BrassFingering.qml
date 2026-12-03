@@ -2,9 +2,12 @@ import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 import MuseScore 3.0
+import Muse.Ui
+import Muse.UiComponents as MU
 import "fingerings.js" as Brass
 
 MuseScore {
+    id: root
     version: "1.0.0"
     title: "Brass Fingering"
     description: "Annotate notes with valve fingerings or trombone slide positions"
@@ -26,6 +29,8 @@ MuseScore {
     }
 
     property string status: ""
+    property int fontSize: 9
+    property bool placeAbove: false
 
     function instrumentIdOfStaff(staffIdx) {
         try {
@@ -111,7 +116,7 @@ MuseScore {
             var l = newElement(Element.LYRICS);
             l.text = parts[v];
             l.verse = v;
-            l.fontSize = sizeBox.value;
+            l.fontSize = root.fontSize;
             cursor.add(l);
         }
     }
@@ -131,6 +136,9 @@ MuseScore {
         } catch (e) {
             console.log("part listing failed: " + e);
         }
+        // Only swap the model when the parts actually changed, so an open dropdown isn't reset.
+        if (JSON.stringify(m) === JSON.stringify(partModel))
+            return;
         var keep = partBox.currentIndex;
         partModel = m;
         partBox.currentIndex = keep < m.length ? keep : 0;
@@ -140,6 +148,7 @@ MuseScore {
 
     // add = true: (re)write annotations; add = false: only remove them.
     function process(add) {
+        refreshParts();
         var r = targetRange();
         var done = 0, skipped = 0, staves = 0, unknown = 0;
         var fourValves = valveBox.currentIndex === 1;
@@ -159,7 +168,16 @@ MuseScore {
                 cursor.voice = voice;
                 cursor.rewindToTick(r.startTick);
                 var last = "";
+                var measureTick = -1;
                 while (cursor.segment && (r.endTick < 0 || cursor.tick < r.endTick)) {
+                    // "Within bar" mode: forget the previous fingering at each new measure.
+                    var m = cursor.measure;
+                    var mt = m ? m.firstSegment.tick : -1;
+                    if (mt !== measureTick) {
+                        measureTick = mt;
+                        if (repeatBox.currentIndex === 1)
+                            last = "";
+                    }
                     removeOurs(cursor.segment, cursor.track);
                     var el = cursor.element;
                     if (el && el.type === Element.CHORD)
@@ -173,22 +191,23 @@ MuseScore {
                         if (f === "") {
                             skipped++;
                         } else if (low.tieBack) {
-                            // tied continuation: no new fingering
-                        } else if (hideRepeatBox.checked && f === last) {
-                            // same as previous note
-                        } else if (lyricsBox.checked) {
-                            addAsLyrics(cursor, inst, f);
-                            done++;
+                            // tied continuation: no new fingering, and it doesn't count as
+                            // "shown" for the within-bar rule (the next attack still gets one)
                         } else {
-                            var t = newElement(Element.STAFF_TEXT);
-                            t.text = Brass.formatText(inst, f, stackBox.checked);
-                            t.placement = aboveButton.checked ? Placement.ABOVE : Placement.BELOW;
-                            t.fontSize = sizeBox.value;
-                            cursor.add(t);
-                            done++;
-                        }
-                        if (f !== "")
+                            if (repeatBox.currentIndex === 0 || f !== last) {
+                                if (lyricsBox.checked) {
+                                    addAsLyrics(cursor, inst, f);
+                                } else {
+                                    var t = newElement(Element.STAFF_TEXT);
+                                    t.text = Brass.formatText(inst, f, stackBox.checked);
+                                    t.placement = root.placeAbove ? Placement.ABOVE : Placement.BELOW;
+                                    t.fontSize = root.fontSize;
+                                    cursor.add(t);
+                                }
+                                done++;
+                            }
                             last = f;
+                        }
                     }
                     cursor.next();
                 }
@@ -205,36 +224,49 @@ MuseScore {
         }
     }
 
+    // Theme-aware panel: Muse.UiComponents controls follow MuseScore's light/dark/high-contrast theme.
+    Rectangle {
+        anchors.fill: parent
+        color: ui.theme.backgroundPrimaryColor
+    }
+
     ColumnLayout {
         id: panel
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
         spacing: 8
 
-        Label { text: qsTr("Part") }
-        ComboBox {
+        MU.StyledTextLabel { text: qsTr("Part"); Layout.fillWidth: true; horizontalAlignment: Text.AlignLeft }
+        MU.StyledDropdown {
             id: partBox
             Layout.fillWidth: true
             model: partModel
-            textRole: "text"
-            onPressedChanged: if (pressed) refreshParts()
+            currentIndex: 0
+            onActivated: function(index, value) { currentIndex = index }
+            // Parts can change while the dock stays open; re-read them when the mouse comes near.
+            HoverHandler { onHoveredChanged: if (hovered) refreshParts() }
         }
 
-        Label { text: qsTr("Instrument") }
-        ComboBox {
+        MU.StyledTextLabel { text: qsTr("Instrument"); Layout.fillWidth: true; horizontalAlignment: Text.AlignLeft }
+        MU.StyledDropdown {
             id: instrumentBox
             Layout.fillWidth: true
             model: instrumentModel
-            textRole: "text"
+            currentIndex: 0
+            onActivated: function(index, value) { currentIndex = index }
         }
 
-        Label {
+        MU.StyledTextLabel {
             text: qsTr("Valves")
             visible: valveBox.visible
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignLeft
         }
-        ComboBox {
+        MU.StyledDropdown {
             id: valveBox
             Layout.fillWidth: true
-            model: [qsTr("3 valves"), qsTr("4 valves")]
+            model: [{ text: qsTr("3 valves"), value: 3 }, { text: qsTr("4 valves"), value: 4 }]
+            currentIndex: 0
+            onActivated: function(index, value) { currentIndex = index }
             // Only euphonium and tuba presets have a 4th valve.
             visible: {
                 var id = instrumentModel[instrumentBox.currentIndex].id;
@@ -245,47 +277,92 @@ MuseScore {
             }
         }
 
-        CheckBox {
+        MU.CheckBox {
             id: lyricsBox
+            Layout.fillWidth: true
             text: qsTr("Insert as lyrics (aligned under notes)")
+            checked: false
+            onClicked: checked = !checked
         }
 
-        Label { text: qsTr("Position"); enabled: !lyricsBox.checked }
+        MU.StyledTextLabel {
+            text: qsTr("Position")
+            enabled: !lyricsBox.checked
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignLeft
+        }
         RowLayout {
             enabled: !lyricsBox.checked
-            RadioButton { id: belowButton; text: qsTr("Below"); checked: true }
-            RadioButton { id: aboveButton; text: qsTr("Above") }
+            spacing: 12
+            MU.RoundedRadioButton {
+                text: qsTr("Below")
+                checked: !root.placeAbove
+                onToggled: root.placeAbove = false
+            }
+            MU.RoundedRadioButton {
+                text: qsTr("Above")
+                checked: root.placeAbove
+                onToggled: root.placeAbove = true
+            }
         }
 
         RowLayout {
-            Label { text: qsTr("Font size") }
-            SpinBox { id: sizeBox; from: 4; to: 24; value: 9 }
+            spacing: 8
+            MU.StyledTextLabel { text: qsTr("Font size") }
+            MU.IncrementalPropertyControl {
+                Layout.preferredWidth: 80
+                currentValue: root.fontSize
+                decimals: 0
+                step: 1
+                minValue: 4
+                maxValue: 24
+                onValueEdited: function(newValue) { root.fontSize = Math.round(newValue) }
+            }
         }
 
-        CheckBox {
+        MU.CheckBox {
             id: stackBox
+            Layout.fillWidth: true
             text: qsTr("Stack valves vertically")
             checked: true
+            onClicked: checked = !checked
         }
-        CheckBox { id: hideRepeatBox; text: qsTr("Don't repeat unchanged fingering"); checked: true }
+
+        MU.StyledTextLabel { text: qsTr("Repeated fingering"); Layout.fillWidth: true; horizontalAlignment: Text.AlignLeft }
+        MU.StyledDropdown {
+            id: repeatBox
+            Layout.fillWidth: true
+            // Index is used in process(): 0 = always, 1 = reset each bar, 2 = never repeat.
+            model: [
+                { text: qsTr("Always show"), value: 0 },
+                { text: qsTr("Don't repeat within bar"), value: 1 },
+                { text: qsTr("Never repeat unchanged"), value: 2 }
+            ]
+            currentIndex: 2
+            onActivated: function(index, value) { currentIndex = index }
+        }
 
         RowLayout {
             Layout.fillWidth: true
-            Button {
+            spacing: 8
+            MU.FlatButton {
                 Layout.fillWidth: true
                 text: qsTr("Apply")
+                accentButton: true
                 onClicked: process(true)
             }
-            Button {
+            MU.FlatButton {
                 Layout.fillWidth: true
                 text: qsTr("Remove")
                 onClicked: process(false)
             }
         }
 
-        Label {
+        MU.StyledTextLabel {
             Layout.fillWidth: true
+            horizontalAlignment: Text.AlignLeft
             wrapMode: Text.WordWrap
+            maximumLineCount: 4
             font.italic: true
             text: status !== "" ? status : qsTr("Select a range to limit the change; otherwise the whole score is used.")
         }
